@@ -5,6 +5,10 @@ module WeabotRuby
   class PluginContext
     attr_reader :bot, :socket, :config, :db, :dispatcher, :message, :command, :args, :text
 
+    alias sock socket
+    alias msg message
+    alias m message
+
     def initialize(bot:, message:, command: nil, args: [], text: "")
       @bot = bot
       @socket = bot.socket
@@ -43,6 +47,22 @@ module WeabotRuby
         (@message[:from_me] && @config.allow_from_me)
     end
 
+    def eval_binding
+      ctx = self
+      bot = @bot
+      socket = @socket
+      sock = @socket
+      config = @config
+      db = @db
+      dispatcher = @dispatcher
+      message = @message
+      msg = @message
+      m = @message
+      jid = self.jid
+      sender = self.sender
+      binding
+    end
+
     def reply(content, options = {})
       payload = content.is_a?(String) ? { text: content } : content
       @socket.send_message(jid, payload, options)
@@ -73,7 +93,7 @@ module WeabotRuby
 
   # DSL definition for a single modular plugin.
   class PluginDefinition
-    attr_accessor :name, :category, :commands, :button_patterns,
+    attr_accessor :name, :category, :commands, :button_patterns, :no_prefix_matchers,
                   :owner_only, :group_only, :private_only, :handler, :button_handler
 
     def initialize(name)
@@ -81,6 +101,7 @@ module WeabotRuby
       @category = "General"
       @commands = []
       @button_patterns = []
+      @no_prefix_matchers = []
       @owner_only = false
       @group_only = false
       @private_only = false
@@ -101,6 +122,14 @@ module WeabotRuby
       @button_patterns.concat(patterns.flatten)
       @button_handler = block if block_given?
     end
+
+    def on_no_prefix(pattern = nil, silent_non_owner: false, &block)
+      @no_prefix_matchers << {
+        pattern: pattern,
+        silent_non_owner: silent_non_owner,
+        handler: block
+      }
+    end
   end
 
   # Modular plugin loader & hot-reloader inspired by wabot-aq / baileys-rec-bot.
@@ -118,11 +147,9 @@ module WeabotRuby
       @mutex.synchronize do
         loaded = []
         @registry_for_load = loaded
-
         Dir.glob(File.join(@plugins_dir, "*.rb")).sort.each do |file|
           load file
         end
-
         @plugins = loaded
         @registry_for_load = nil
         @plugins
@@ -147,6 +174,14 @@ module WeabotRuby
       end
     end
 
+    def can_dispatch?(body_str, prefix)
+      text = body_str.to_s.strip
+      return false if text.empty?
+      return true if text.start_with?(prefix)
+
+      !find_no_prefix_match(text).nil?
+    end
+
     def dispatch(bot, serialized_msg)
       body = serialized_msg[:body].to_s.strip
       btn_id = serialized_msg.dig(:interactive, :id).to_s
@@ -160,21 +195,28 @@ module WeabotRuby
         end
       end
 
-      return nil unless body.start_with?(prefix)
+      if body.start_with?(prefix)
+        raw_cmd = body[prefix.length..].to_s.strip
+        unless raw_cmd.empty?
+          parts = raw_cmd.split(/\s+/)
+          cmd = parts.first.downcase
+          args = parts[1..] || []
+          text = raw_cmd[parts.first.length..].to_s.strip
 
-      raw_cmd = body[prefix.length..].to_s.strip
-      return nil if raw_cmd.empty?
+          plugin = find_command_plugin(cmd)
+          if plugin
+            ctx = PluginContext.new(bot: bot, message: serialized_msg, command: cmd, args: args, text: text)
+            return execute_plugin(plugin, ctx, use_button_handler: false)
+          end
+        end
+      end
 
-      parts = raw_cmd.split(/\s+/)
-      cmd = parts.first.downcase
-      args = parts[1..] || []
-      text = raw_cmd[parts.first.length..].to_s.strip
+      match = find_no_prefix_match(body)
+      return nil unless match
 
-      plugin = find_command_plugin(cmd)
-      return nil unless plugin
-
-      ctx = PluginContext.new(bot: bot, message: serialized_msg, command: cmd, args: args, text: text)
-      execute_plugin(plugin, ctx, use_button_handler: false)
+      plugin, entry = match
+      ctx = PluginContext.new(bot: bot, message: serialized_msg, command: nil, args: [], text: body)
+      execute_no_prefix(plugin, entry, ctx)
     end
 
     private
@@ -193,13 +235,36 @@ module WeabotRuby
       end
     end
 
+    def find_no_prefix_match(body)
+      return nil if body.to_s.empty?
+
+      @mutex.synchronize do
+        @plugins.each do |p|
+          p.no_prefix_matchers.each do |entry|
+            pat = entry[:pattern]
+            matched = case pat
+                      when Regexp then body.match?(pat)
+                      when String then body.start_with?(pat)
+                      when Proc then pat.call(body)
+                      when nil then true
+                      else false
+                      end
+            return [p, entry] if matched
+          end
+        end
+      end
+      nil
+    end
+
     def execute_plugin(plugin, ctx, use_button_handler:)
       if plugin.owner_only && !ctx.owner?
         return ctx.reply("Perintah ini hanya tersedia untuk Owner bot.")
       end
+
       if plugin.group_only && !ctx.group?
         return ctx.reply("Perintah ini hanya dapat digunakan di dalam Grup.")
       end
+
       if plugin.private_only && ctx.group?
         return ctx.reply("Perintah ini hanya dapat digunakan di chat pribadi.")
       end
@@ -209,6 +274,28 @@ module WeabotRuby
       elsif plugin.handler
         plugin.handler.call(ctx)
       end
+    end
+
+    def execute_no_prefix(plugin, entry, ctx)
+      if plugin.owner_only && !ctx.owner?
+        return nil if entry[:silent_non_owner]
+
+        return ctx.reply("Perintah ini hanya tersedia untuk Owner bot.")
+      end
+
+      if plugin.group_only && !ctx.group?
+        return nil if entry[:silent_non_owner]
+
+        return ctx.reply("Perintah ini hanya dapat digunakan di dalam Grup.")
+      end
+
+      if plugin.private_only && ctx.group?
+        return nil if entry[:silent_non_owner]
+
+        return ctx.reply("Perintah ini hanya dapat digunakan di chat pribadi.")
+      end
+
+      entry[:handler]&.call(ctx)
     end
   end
 

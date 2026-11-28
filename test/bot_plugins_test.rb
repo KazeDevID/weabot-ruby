@@ -7,6 +7,7 @@ class BotPluginsTest < Minitest::Test
   def setup
     @tmp_dir = File.join("/tmp", "weabot_ruby_test_#{Process.pid}_#{rand(10_000)}")
     FileUtils.mkdir_p(@tmp_dir)
+
     @config = WeabotRuby::Config.new(
       bot_name: "TestBot",
       prefix: "!",
@@ -16,6 +17,7 @@ class BotPluginsTest < Minitest::Test
       per_jid_interval: 0.01,
       db_path: File.join(@tmp_dir, "db.json")
     )
+
     @bot = WeabotRuby::Bot.new(@config)
     @bot.dispatcher.start
     @bot.socket.connect
@@ -26,10 +28,12 @@ class BotPluginsTest < Minitest::Test
     FileUtils.rm_rf(@tmp_dir)
   end
 
-  def emit_text(from:, text:, id: "M_#{rand(10_000)}", push_name: "Tester", participant: nil)
-    key = { "remoteJid" => from, "id" => id, "fromMe" => false }
+  def emit_text(from:, text:, id: "M_#{rand(10_000)}", push_name: "Tester", participant: nil, from_me: false)
+    key = { "remoteJid" => from, "id" => id, "fromMe" => from_me }
     key["participant"] = participant if participant
+
     @bot.handle_messages_upsert(
+      "type" => "notify",
       "messages" => [
         {
           "key" => key,
@@ -40,11 +44,12 @@ class BotPluginsTest < Minitest::Test
     )
   end
 
-  def emit_button(from:, button_id:, id: "B_#{rand(10_000)}")
+  def emit_button(from:, button_id:, id: "B_#{rand(10_000)}", from_me: false)
     @bot.handle_messages_upsert(
+      "type" => "notify",
       "messages" => [
         {
-          "key" => { "remoteJid" => from, "id" => id, "fromMe" => false },
+          "key" => { "remoteJid" => from, "id" => id, "fromMe" => from_me },
           "pushName" => "Tester",
           "message" => {
             "buttonsResponseMessage" => {
@@ -166,5 +171,100 @@ class BotPluginsTest < Minitest::Test
       ]
     )
     assert_includes sent_messages.last[:content][:text], "me-reload"
+  end
+
+  def test_owner_eval_and_shell_commands
+    # No-prefix Ruby eval (>) and (=>) with access to ctx & bot
+    emit_text(from: "628111111111@s.whatsapp.net", text: "> 1 + 2")
+    assert_equal "3", sent_messages.last[:content][:text]
+
+    emit_text(from: "628111111111@s.whatsapp.net", text: "=> ctx.config.bot_name")
+    assert_equal "\"TestBot\"", sent_messages.last[:content][:text]
+
+    # SyntaxError in eval must be rescued cleanly without crashing
+    emit_text(from: "628111111111@s.whatsapp.net", text: "> 1 +")
+    assert_includes sent_messages.last[:content][:text], "SyntaxError"
+
+    # Prefixed !eval works for owner
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!eval 6 * 7")
+    assert_equal "42", sent_messages.last[:content][:text]
+
+    # Self-chat (from_me: true) supports no-prefix eval
+    emit_text(from: "628222222222@s.whatsapp.net", text: "> 10 + 5", from_me: true)
+    assert_equal "15", sent_messages.last[:content][:text]
+
+    # Non-owner !eval gets owner-only notice, while non-owner > / $ is silently ignored
+    emit_text(from: "628222222222@s.whatsapp.net", text: "!eval 1 + 1")
+    assert_includes sent_messages.last[:content][:text], "hanya tersedia untuk Owner"
+
+    before_non_owner = sent_messages.size
+    emit_text(from: "628222222222@s.whatsapp.net", text: "> 1 + 1")
+    emit_text(from: "628222222222@s.whatsapp.net", text: "$ echo nope")
+    assert_equal before_non_owner, sent_messages.size
+
+    # Shell execution ($) and (!exec) for owner
+    emit_text(from: "628111111111@s.whatsapp.net", text: "$ echo weabot_ok")
+    assert_equal "weabot_ok", sent_messages.last[:content][:text]
+
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!exec echo exec_ok")
+    assert_equal "exec_ok", sent_messages.last[:content][:text]
+  end
+
+  def test_self_public_mode_controls_and_persistence
+    # Device-suffixed owner JID must match owner?
+    assert @bot.config.owner?("628111111111:12@s.whatsapp.net")
+
+    # Public mode allows non-owner
+    assert @bot.config.public_mode?
+    emit_text(from: "628222222222@s.whatsapp.net", text: "!ping")
+    assert_includes sent_messages.last[:content][:text], "Pong!"
+
+    # Switch to SELF mode
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!self")
+    assert @bot.config.self_mode?
+    assert_equal "self", @bot.db.setting("bot_mode")
+    assert_includes sent_messages.last[:content][:text], "SELF"
+
+    # Non-owner ignored in SELF mode, owner still works
+    count = sent_messages.size
+    emit_text(from: "628222222222@s.whatsapp.net", text: "!ping")
+    assert_equal count, sent_messages.size
+
+    emit_text(from: "628111111111@s.whatsapp.net", text: "> 2 + 2")
+    assert_equal "4", sent_messages.last[:content][:text]
+
+    # Switch back to PUBLIC mode
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!public")
+    assert @bot.config.public_mode?
+    assert_equal "public", @bot.db.setting("bot_mode")
+
+    emit_text(from: "628222222222@s.whatsapp.net", text: "!ping")
+    assert_includes sent_messages.last[:content][:text], "Pong!"
+
+    # !mode interactive menu, button toggle, and !mode toggle
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!mode")
+    assert sent_messages.last[:content].dig(:viewOnceMessage, :message, :interactiveMessage)
+
+    emit_button(from: "628111111111@s.whatsapp.net", button_id: "owner_mode_self")
+    assert @bot.config.self_mode?
+
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!mode toggle")
+    assert @bot.config.public_mode?
+
+    # Persisted mode survives Bot restart
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!mode self")
+    restarted_bot = WeabotRuby::Bot.new(
+      WeabotRuby::Config.new(
+        bot_name: "TestBot",
+        prefix: "!",
+        owners: ["628111111111"],
+        transport_mode: :memory,
+        api_enabled: false,
+        db_path: @config.db_path
+      )
+    )
+    assert restarted_bot.config.self_mode?
+  ensure
+    restarted_bot&.stop
   end
 end

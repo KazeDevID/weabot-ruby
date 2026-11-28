@@ -15,7 +15,25 @@ Dirancang dengan arsitektur plugin modular (`plugins/*.rb`), konfigurasi non-glo
   - `!calc`: Kalkulator matematika aman (recursive-descent parser, tanpa `eval`).
   - `!cloudapi` & `!sanitize`: Konverter payload Meta Cloud API & normalisasi E.164.
   - `!broadcast`: Broadcast antrean rate-limited dengan `idempotency_key`.
-  - `!self` / `!public`: Pengaturan akses bot.
+  - `!self` / `!public` / `!mode`: Pengaturan akses bot (Self-only vs Public, tersimpan persisten di database + tombol interaktif).
+  - `!eval` (`>` / `=>`) & `!exec` (`# weabot-ruby
+
+Bot WhatsApp modular berbahasa Ruby yang ditenagai oleh [`KazeDevID/whatsapp-web-ruby`](https://github.com/KazeDevID/whatsapp-web-ruby).
+
+Dirancang dengan arsitektur plugin modular (`plugins/*.rb`), konfigurasi non-global (`config/bot.rb`), database JSON atomik (`lib/database.rb`), antrean broadcast anti-ban (`WhatsappWebRuby::Automation::Dispatcher`), serta REST API & Webhook Server (`WhatsappWebRuby::Automation::WebhookServer`).
+
+## Fitur Utama
+
+- **Dual Login WhatsApp Multi-Device**: Scan QR di terminal atau gunakan **Pairing Code 8-karakter**.
+- **Mode Fleksibel**: Mendukung `:bridge` (WhatsApp Web Multi-Device), `:cloud_api` (Meta Cloud API pure-Ruby tanpa Node.js), dan `:memory` (simulasi/testing).
+- **Modular Plugin Handler (`plugins/*.rb`)**: Mendukung hot-reload dengan `!reload` tanpa memutus koneksi socket.
+- **Full `whatsapp-web-ruby` Interactive UI**:
+  - `!menu`: Menu simpel per kategori + Single Select Interactive Button.
+  - `!demo`, `!otp`, `!carousel`, `!flow`, `!rich`: Showcase lengkap `Button`, `Carousel`, `FlowBuilder` v3.1, `AIRich`, dan OTP Copy Code.
+  - `!calc`: Kalkulator matematika aman (recursive-descent parser, tanpa `eval`).
+  - `!cloudapi` & `!sanitize`: Konverter payload Meta Cloud API & normalisasi E.164.
+  - `!broadcast`: Broadcast antrean rate-limited dengan `idempotency_key`.
+  ): Evaluasi kode Ruby dan eksekusi shell khusus Owner.
   - `!groupinfo`, `!kick`, `!promote`, `!demote`: Moderasi grup.
 - **REST API Otomasi Built-in**: Endpoint `/v1/messages/send`, `/v1/messages/interactive`, `/v1/messages/cloud-api`, `/v1/session/pairing-code`, dan `/v1/health` siap pakai pada port `4567`.
 

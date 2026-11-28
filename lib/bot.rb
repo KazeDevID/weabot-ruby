@@ -17,7 +17,7 @@ module WeabotRuby
       @started_at = Time.now
 
       persisted_mode = @db.setting("bot_mode")
-      @config.mode = persisted_mode.to_sym if persisted_mode
+      @config.mode = persisted_mode if persisted_mode
 
       @socket = WhatsappWebRuby.make_wa_socket(
         mode: @config.transport_mode,
@@ -64,6 +64,7 @@ module WeabotRuby
       attach_socket_events
       @dispatcher.start
       init_res = @socket.connect
+
       if init_res.is_a?(Hash) && init_res["version"]
         puts "[WeabotRuby] WA Web Version: #{Array(init_res['version']).join('.')}"
       end
@@ -77,6 +78,7 @@ module WeabotRuby
         puts "\n[WeabotRuby] Shutting down gracefully..."
         stop
       end
+
       self
     end
 
@@ -109,6 +111,7 @@ module WeabotRuby
       return if upsert_type && upsert_type.to_s != "notify"
 
       messages = upsert.is_a?(Hash) ? (upsert["messages"] || upsert[:messages] || []) : Array(upsert)
+
       messages.each do |raw|
         msg = WhatsappWebRuby.serialize_message(raw)
         next unless msg
@@ -119,13 +122,16 @@ module WeabotRuby
           next unless @config.allow_from_me
 
           body_str = msg[:body].to_s.strip
-          next unless body_str.start_with?(@config.prefix) || msg[:interactive]
+          next unless msg[:interactive] || @plugin_manager.can_dispatch?(body_str, @config.prefix)
         end
 
-        is_owner = msg[:from_me] || @config.owner?(msg[:sender]) || @config.owner?(msg[:sender_alt])
-        next if @config.mode == :self && !is_owner
+        is_owner = (msg[:from_me] && @config.allow_from_me) ||
+                   @config.owner?(msg[:sender]) ||
+                   @config.owner?(msg[:sender_alt])
+        next if @config.self_mode? && !is_owner
 
         @db.touch_user(msg[:sender], msg[:push_name])
+
         matched = @plugin_manager.dispatch(self, msg)
         if matched
           puts "[WeabotRuby] Executed #{msg[:from_me] ? '(self) ' : ''}#{msg[:sender]}: #{msg[:body].inspect}"
@@ -148,9 +154,15 @@ module WeabotRuby
         err_msg = update["error"]
         me = update["me"]
 
-        if me.is_a?(Hash) && @config.owners == ["6281234567890"]
-          own_num = WhatsappWebRuby.sanitize_whatsapp_number(me["id"])
-          @config.owners << own_num unless own_num.empty? || @config.owners.include?(own_num)
+        if me.is_a?(Hash)
+          me_id = me["id"] || me[:id]
+          me_lid = me["lid"] || me[:lid]
+          if @config.owners == ["6281234567890"] && me_id
+            @config.register_owner_jid(me_id)
+            @config.register_owner_jid(me_lid) if me_lid
+          elsif me_id && @config.owner?(me_id) && me_lid
+            @config.register_owner_jid(me_lid)
+          end
         end
 
         if conn
