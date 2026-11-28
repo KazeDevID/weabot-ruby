@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "tmpdir"
 require_relative "test_helper"
 
 class BotPluginsTest < Minitest::Test
   def setup
-    @tmp_dir = File.join("/tmp", "weabot_ruby_test_#{Process.pid}_#{rand(10_000)}")
+    @tmp_dir = File.join(Dir.tmpdir, "weabot_ruby_test_#{Process.pid}_#{rand(10_000)}")
     FileUtils.mkdir_p(@tmp_dir)
 
     @config = WeabotRuby::Config.new(
@@ -24,8 +25,8 @@ class BotPluginsTest < Minitest::Test
   end
 
   def teardown
-    @bot.stop
-    FileUtils.rm_rf(@tmp_dir)
+    @bot&.stop
+    FileUtils.rm_rf(@tmp_dir) if @tmp_dir
   end
 
   def emit_text(from:, text:, id: "M_#{rand(10_000)}", push_name: "Tester", participant: nil, from_me: false)

@@ -48,19 +48,20 @@ module WeabotRuby
     end
 
     def eval_binding
-      ctx = self
-      bot = @bot
-      socket = @socket
-      sock = @socket
-      config = @config
-      db = @db
-      dispatcher = @dispatcher
-      message = @message
-      msg = @message
-      m = @message
-      jid = self.jid
-      sender = self.sender
-      binding
+      b = binding
+      b.local_variable_set(:ctx, self)
+      b.local_variable_set(:bot, @bot)
+      b.local_variable_set(:socket, @socket)
+      b.local_variable_set(:sock, @socket)
+      b.local_variable_set(:config, @config)
+      b.local_variable_set(:db, @db)
+      b.local_variable_set(:dispatcher, @dispatcher)
+      b.local_variable_set(:message, @message)
+      b.local_variable_set(:msg, @message)
+      b.local_variable_set(:m, @message)
+      b.local_variable_set(:jid, jid)
+      b.local_variable_set(:sender, sender)
+      b
     end
 
     def reply(content, options = {})
