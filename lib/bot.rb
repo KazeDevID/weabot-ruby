@@ -94,7 +94,6 @@ module WeabotRuby
 
       @pairing_requested = true
       Thread.new do
-        sleep 0.3
         res = @socket.request_pairing_code(phone_number)
         puts "\n[WeabotRuby] ====================================="
         puts "[WeabotRuby] Pairing Code (#{res['phoneNumber']}): #{res['code']}"
@@ -171,6 +170,12 @@ module WeabotRuby
           details << "error=#{err_msg}" if err_msg
           suffix = details.empty? ? "" : " (#{details.join(', ')})"
           puts "[WeabotRuby] Connection update: #{conn}#{suffix}"
+        end
+
+        if conn == "open"
+          @pairing_requested = false
+        elsif conn == "close" && !registered && status_code.to_i != 401
+          @pairing_requested = false
         end
 
         if @config.transport_mode == :bridge && !@config.pairing_number.empty? && qr && !registered && !@pairing_requested
