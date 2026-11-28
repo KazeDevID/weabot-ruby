@@ -89,6 +89,18 @@ module WeabotRuby
     def rich_builder
       WhatsappWebRuby::AIRich.new(@socket)
     end
+
+    def proto_builder(initial_proto = {})
+      @socket.proto_builder(initial_proto)
+    end
+
+    def reply_proto(proto_message, options = {})
+      @socket.send_proto(jid, proto_message, options)
+    end
+
+    def signal_health
+      @socket.signal_health
+    end
   end
 
   # DSL definition for a single modular plugin.

@@ -183,6 +183,12 @@ module WeabotRuby
         warn "[WhatsappWebRuby::Bridge] #{msg}" unless msg.to_s.empty?
       end
 
+      @socket.ev.on(:signal_repair) do |info|
+        target_jid = info.is_a?(Hash) ? (info["jid"] || info[:jid]) : info.to_s
+        category = info.is_a?(Hash) ? (info["category"] || info[:category]) : "unknown"
+        warn "[WeabotRuby::SignalWWR] Auto-repaired session for #{target_jid} (#{category})"
+      end
+
       @socket.ev.on(:messages_upsert) do |upsert|
         handle_messages_upsert(upsert)
       end

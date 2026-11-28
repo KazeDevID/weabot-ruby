@@ -3,7 +3,7 @@
 WeabotRuby.define_plugin "interactive_demo" do
   category_tag "Interactive"
 
-  on_commands "demo", "otp", "carousel", "flow", "rich" do |ctx|
+  on_commands "demo", "otp", "carousel", "flow", "rich", "poll", "proto" do |ctx|
     case ctx.command
     when "otp"
       code = format("%06d", rand(100_000..999_999))
@@ -46,6 +46,22 @@ WeabotRuby.define_plugin "interactive_demo" do
          .add_text("Dokumentasi cepat [whatsapp-web-ruby](https://github.com/KazeDevID/whatsapp-web-ruby):")
          .add_code("ruby", "WhatsappWebRuby::Button.new(sock).set_title('Hi').add_otp('123456').send(jid)")
          .add_table(["Fitur", "Nama | Status", "Button | Siap;;Carousel | Siap;;Flow v3 | Siap"])
+         .send(ctx.jid)
+    when "poll"
+      ctx.proto_builder
+         .poll(
+           name: "Fitur favorit di #{ctx.config.bot_name}?",
+           options: ["Signal WWR", "ProtoBuilder", "Interactive UI"],
+           selectable_count: 1
+         )
+         .send(ctx.jid)
+    when "proto"
+      text_msg = ctx.text.empty? ? "Contoh pesan *ProtoBuilder* bebas dengan quote & mention!" : ctx.text
+      ctx.proto_builder
+         .extended_text(text_msg)
+         .quote(ctx.message)
+         .mention(ctx.sender)
+         .set_forwarded(score: 1)
          .send(ctx.jid)
     else
       ctx.button_builder

@@ -11,7 +11,7 @@ Dirancang dengan arsitektur plugin modular (`plugins/*.rb`), konfigurasi non-glo
 - **Modular Plugin Handler (`plugins/*.rb`)**: Mendukung hot-reload dengan `!reload` tanpa memutus koneksi socket.
 - **Full `whatsapp-web-ruby` Interactive UI**:
   - `!menu`: Menu simpel per kategori + Single Select Interactive Button.
-  - `!demo`, `!otp`, `!carousel`, `!flow`, `!rich`: Showcase lengkap `Button`, `Carousel`, `FlowBuilder` v3.1, `AIRich`, dan OTP Copy Code.
+  - `!demo`, `!otp`, `!carousel`, `!flow`, `!rich`, `!poll`, `!proto`: Showcase lengkap `Button`, `Carousel`, `FlowBuilder` v3.1, `AIRich`, OTP Copy Code, dan `ProtoBuilder` bebas.
   - `!calc`: Kalkulator matematika aman (recursive-descent parser, tanpa `eval`).
   - `!cloudapi` & `!sanitize`: Konverter payload Meta Cloud API & normalisasi E.164.
   - `!broadcast`: Broadcast antrean rate-limited dengan `idempotency_key`.

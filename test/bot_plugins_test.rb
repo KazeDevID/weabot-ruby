@@ -267,4 +267,33 @@ class BotPluginsTest < Minitest::Test
   ensure
     restarted_bot&.stop
   end
+
+  def test_signal_wwr_and_proto_builder_plugins
+    # Non-owner blocked from owner_signal commands
+    emit_text(from: "628222222222@s.whatsapp.net", text: "!signal")
+    assert_includes sent_messages.last[:content][:text], "hanya tersedia untuk Owner"
+
+    # Owner checks signal health, session validation, and repair
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!signal")
+    assert_includes sent_messages.last[:content][:text], "signal-wwr"
+
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!checksession 628222222222")
+    assert_includes sent_messages.last[:content][:text], "628222222222@s.whatsapp.net"
+
+    emit_text(from: "628111111111@s.whatsapp.net", text: "!repairsession 628222222222")
+    assert_includes sent_messages.last[:content][:text], "Berhasil"
+
+    # ProtoBuilder plugins (!poll & !proto)
+    emit_text(from: "628222222222@s.whatsapp.net", text: "!poll")
+    assert sent_messages.last[:content].dig(:pollCreationMessageV3)
+
+    emit_text(from: "628222222222@s.whatsapp.net", text: "!proto Halo dari proto")
+    ext = sent_messages.last[:content][:extendedTextMessage]
+    assert_equal "Halo dari proto", ext[:text]
+    assert_includes ext.dig(:contextInfo, :mentionedJid), "628222222222@s.whatsapp.net"
+
+    # ctx.proto_builder works inside > eval
+    emit_text(from: "628111111111@s.whatsapp.net", text: "> ctx.proto_builder.extended_text('eval-proto').build[:extendedTextMessage][:text]")
+    assert_equal '"eval-proto"', sent_messages.last[:content][:text]
+  end
 end
