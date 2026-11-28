@@ -8,3 +8,6 @@ if local_path && !local_path.empty?
 else
   gem "whatsapp-web-ruby", git: "https://github.com/KazeDevID/whatsapp-web-ruby.git", branch: "main"
 end
+
+gem "rake", ">= 13.0"
+gem "minitest", ">= 5.0"
