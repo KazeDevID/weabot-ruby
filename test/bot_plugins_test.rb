@@ -302,22 +302,25 @@ class BotPluginsTest < Minitest::Test
     assert_raises(WhatsappWebRuby::ValidationError) do
       WeabotRuby::Config.new(pairing_code: "BAD")
     end
+    assert_raises(WhatsappWebRuby::ValidationError) do
+      WeabotRuby::Config.new(pairing_code: "KAZE2026")
+    end
 
     custom_cfg = WeabotRuby::Config.new(
       bot_name: "PairingBot",
       pairing_number: "081234567890",
-      pairing_code: "kaze-2026",
+      pairing_code: "kaze-2126",
       transport_mode: :memory,
       api_enabled: false,
       db_path: File.join(@tmp_dir, "pairing_db.json")
     )
-    assert_equal "KAZE2026", custom_cfg.pairing_code
+    assert_equal "KAZE2126", custom_cfg.pairing_code
 
     pairing_bot = WeabotRuby::Bot.new(custom_cfg)
     pairing_bot.socket.connect
     thread = pairing_bot.request_pairing!(custom_cfg.pairing_number)
     thread.join
-    assert_equal "KAZE2026", pairing_bot.socket.pairing_code
+    assert_equal "KAZE2126", pairing_bot.socket.pairing_code
   ensure
     pairing_bot&.stop
   end

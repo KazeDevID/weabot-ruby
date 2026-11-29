@@ -62,11 +62,11 @@ Atau jalankan dengan Pairing Code (acak maupun **Custom Code 8 karakter** tanpa 
 # Pairing code acak
 bundle exec ruby bin/weabot pairing 6281234567890
 
-# Custom pairing code (otomatis dinormalisasi ke 8 karakter kapital, mis. KAZE2026)
-bundle exec ruby bin/weabot pairing 6281234567890 KAZE2026
+# Custom pairing code (otomatis dinormalisasi ke 8 karakter kapital, mis. KAZE2126)
+bundle exec ruby bin/weabot pairing 6281234567890 KAZE2126
 # atau via flag / Rake / .env (PAIRING_NUMBER & PAIRING_CODE):
-bundle exec ruby bin/weabot start --pairing 6281234567890 --code kaze-2026
-bundle exec rake "pairing[6281234567890,KAZE2026]"
+bundle exec ruby bin/weabot start --pairing 6281234567890 --code kaze-2126
+bundle exec rake "pairing[6281234567890,KAZE2126]"
 ```
 
 ## Pengujian
