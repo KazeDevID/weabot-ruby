@@ -23,6 +23,7 @@ module WeabotRuby
         mode: @config.transport_mode,
         auth_folder: @config.auth_folder,
         print_qr_in_terminal: @config.print_qr && @config.pairing_number.empty?,
+        custom_pairing_code: @config.pairing_code.empty? ? nil : @config.pairing_code,
         phone_number_id: @config.phone_number_id,
         access_token: @config.access_token,
         adapter: socket_adapter
@@ -89,14 +90,16 @@ module WeabotRuby
       @socket.end_connection
     end
 
-    def request_pairing!(phone_number)
+    def request_pairing!(phone_number, custom_code = nil)
       return if @pairing_requested
 
       @pairing_requested = true
+      target_code = custom_code || (@config.pairing_code.empty? ? nil : @config.pairing_code)
       Thread.new do
-        res = @socket.request_pairing_code(phone_number)
+        res = @socket.request_pairing_code(phone_number, target_code)
+        custom_tag = res["custom"] ? " [CUSTOM]" : ""
         puts "\n[WeabotRuby] ====================================="
-        puts "[WeabotRuby] Pairing Code (#{res['phoneNumber']}): #{res['code']}"
+        puts "[WeabotRuby] Pairing Code#{custom_tag} (#{res['phoneNumber']}): #{res['code']}"
         puts "[WeabotRuby] Buka WhatsApp -> Perangkat Tertaut -> Tautkan dengan Nomor Telepon"
         puts "[WeabotRuby] =====================================\n"
       rescue StandardError => e
@@ -179,7 +182,7 @@ module WeabotRuby
         end
 
         if @config.transport_mode == :bridge && !@config.pairing_number.empty? && qr && !registered && !@pairing_requested
-          request_pairing!(@config.pairing_number)
+          request_pairing!(@config.pairing_number, @config.pairing_code.empty? ? nil : @config.pairing_code)
         end
       end
 

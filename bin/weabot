@@ -11,6 +11,7 @@ overrides = {}
 OptionParser.new do |opts|
   opts.on("-m", "--mode MODE", String, "Transport mode (bridge|cloud_api|memory)") { |v| overrides[:transport_mode] = v.to_sym }
   opts.on("-p", "--pairing PHONE", String, "Phone number for 8-digit pairing code") { |v| overrides[:pairing_number] = v }
+  opts.on("-c", "--code CODE", "--pairing-code CODE", String, "Custom 8-character alphanumeric pairing code") { |v| overrides[:pairing_code] = v }
   opts.on("--port PORT", Integer, "REST API port") { |v| overrides[:api_port] = v }
   opts.on("--no-api", "Disable built-in REST API server") { overrides[:api_enabled] = false }
 end.parse!(ARGV)
@@ -22,9 +23,13 @@ when "start"
   WeabotRuby::Bot.new(cfg).start(blocking: true)
 when "pairing"
   phone = ARGV.shift || overrides[:pairing_number]
-  abort "Usage: bundle exec ruby bin/weabot pairing <6281234567890>" if phone.to_s.empty?
-  cfg = WeabotRuby::Config.new(overrides.merge(pairing_number: phone, print_qr: false))
-  puts "Starting #{cfg.bot_name} in Pairing Code mode for #{phone}..."
+  custom_code = ARGV.shift || overrides[:pairing_code]
+  abort "Usage: bundle exec ruby bin/weabot pairing <6281234567890> [CUSTOM_CODE_8]" if phone.to_s.empty?
+  cfg_opts = overrides.merge(pairing_number: phone, print_qr: false)
+  cfg_opts[:pairing_code] = custom_code unless custom_code.to_s.empty?
+  cfg = WeabotRuby::Config.new(cfg_opts)
+  code_info = cfg.pairing_code.empty? ? "random" : "custom=#{cfg.pairing_code}"
+  puts "Starting #{cfg.bot_name} in Pairing Code mode for #{phone} (#{code_info})..."
   WeabotRuby::Bot.new(cfg).start(blocking: true)
 when "setup-bridge"
   bridge_dir = File.dirname(WhatsappWebRuby::Transport::BridgeAdapter::DEFAULT_WORKER_PATH)
@@ -39,8 +44,8 @@ else
     Weabot Ruby CLI (powered by whatsapp-web-ruby #{WhatsappWebRuby::VERSION})
 
     Usage (works on Linux, macOS, Docker, and Termux /sdcard):
-      bundle exec ruby bin/weabot start [--mode bridge|cloud_api|memory] [--port 4567]
-      bundle exec ruby bin/weabot pairing <6281234567890>
+      bundle exec ruby bin/weabot start [--mode bridge|cloud_api|memory] [--port 4567] [--pairing PHONE] [--code CODE8]
+      bundle exec ruby bin/weabot pairing <6281234567890> [CUSTOM_CODE_8]
       bundle exec ruby bin/weabot setup-bridge
       bundle exec ruby bin/weabot version
   HELP

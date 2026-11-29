@@ -6,7 +6,7 @@ module WeabotRuby
   # Non-global immutable/encapsulated bot configuration.
   class Config
     attr_accessor :bot_name, :prefix, :owners, :owner_lids, :allow_from_me, :transport_mode,
-                  :auth_folder, :pairing_number, :print_qr,
+                  :auth_folder, :pairing_number, :pairing_code, :print_qr,
                   :per_jid_interval, :max_retry_attempts,
                   :api_enabled, :api_host, :api_port, :api_key,
                   :webhook_url, :webhook_secret,
@@ -26,6 +26,9 @@ module WeabotRuby
       @transport_mode = env_or("TRANSPORT_MODE", "bridge", overrides[:transport_mode]).to_sym
       @auth_folder = env_or("AUTH_FOLDER", "./auth_info", overrides[:auth_folder])
       @pairing_number = env_or("PAIRING_NUMBER", "", overrides[:pairing_number])
+      raw_pairing_code = overrides[:pairing_code] || overrides[:custom_pairing_code] ||
+                         ENV["PAIRING_CODE"] || ENV["CUSTOM_PAIRING_CODE"] || ENV["WHATSAPP_PAIRING_CODE"]
+      @pairing_code = WhatsappWebRuby::Utils::Jid.normalize_pairing_code(raw_pairing_code).to_s
       @print_qr = overrides.key?(:print_qr) ? overrides[:print_qr] : ENV.fetch("PRINT_QR", "true") == "true"
 
       @per_jid_interval = (overrides[:per_jid_interval] || ENV.fetch("PER_JID_INTERVAL", "1.2")).to_f
@@ -44,6 +47,12 @@ module WeabotRuby
       @db_path = overrides[:db_path] || File.expand_path("../data/database.json", __dir__)
       @plugins_dir = overrides[:plugins_dir] || File.expand_path("../plugins", __dir__)
     end
+
+    def pairing_code=(value)
+      @pairing_code = WhatsappWebRuby::Utils::Jid.normalize_pairing_code(value).to_s
+    end
+    alias custom_pairing_code pairing_code
+    alias custom_pairing_code= pairing_code=
 
     def mode=(value)
       @mode = normalize_mode(value)

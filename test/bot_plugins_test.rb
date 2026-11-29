@@ -297,4 +297,28 @@ class BotPluginsTest < Minitest::Test
     emit_text(from: "628111111111@s.whatsapp.net", text: "> ctx.proto_builder.extended_text('eval-proto').build[:extendedTextMessage][:text]")
     assert_equal '"eval-proto"', sent_messages.last[:content][:text]
   end
+
+  def test_custom_pairing_code_config_and_bot_request
+    assert_raises(WhatsappWebRuby::ValidationError) do
+      WeabotRuby::Config.new(pairing_code: "BAD")
+    end
+
+    custom_cfg = WeabotRuby::Config.new(
+      bot_name: "PairingBot",
+      pairing_number: "081234567890",
+      pairing_code: "kaze-2026",
+      transport_mode: :memory,
+      api_enabled: false,
+      db_path: File.join(@tmp_dir, "pairing_db.json")
+    )
+    assert_equal "KAZE2026", custom_cfg.pairing_code
+
+    pairing_bot = WeabotRuby::Bot.new(custom_cfg)
+    pairing_bot.socket.connect
+    thread = pairing_bot.request_pairing!(custom_cfg.pairing_number)
+    thread.join
+    assert_equal "KAZE2026", pairing_bot.socket.pairing_code
+  ensure
+    pairing_bot&.stop
+  end
 end

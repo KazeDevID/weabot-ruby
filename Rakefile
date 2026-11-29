@@ -14,10 +14,12 @@ task :start do
   exec "ruby", File.expand_path("bin/weabot", __dir__), "start"
 end
 
-desc "Start Weabot Ruby with Pairing Code: rake 'pairing[6281234567890]'"
-task :pairing, [:phone] do |_t, args|
-  abort "Usage: bundle exec rake 'pairing[6281234567890]'" if args[:phone].to_s.empty?
-  exec "ruby", File.expand_path("bin/weabot", __dir__), "pairing", args[:phone].to_s
+desc "Start Weabot Ruby with Pairing Code: rake 'pairing[6281234567890,KAZE2026]'"
+task :pairing, [:phone, :code] do |_t, args|
+  abort "Usage: bundle exec rake 'pairing[6281234567890,KAZE2026]'" if args[:phone].to_s.empty?
+  cmd = ["ruby", File.expand_path("bin/weabot", __dir__), "pairing", args[:phone].to_s]
+  cmd << args[:code].to_s unless args[:code].to_s.empty?
+  exec(*cmd)
 end
 
 desc "Install Node.js dependencies for whatsapp-web-ruby bridge"
